@@ -26,6 +26,16 @@ bloque vuelve a crecer. Si no toca el piso de abajo, la torre termina.
 - **Al perder, la cámara se aleja** y muestra la torre entera.
 - **Español e inglés. Medición anónima** sin cookies ni identificadores, que respeta "Do Not Track".
 
+## La saga de Lumen · Capítulo 3: Las balizas
+
+Neon Stack es el tercer capítulo de la saga que empieza en Neon Raiders y termina en Neon Bastion ([LORE.md](LORE.md)).
+Lumen vuelve a levantar sus torres de luz, y Nul mira cómo construyes.
+
+- **Nul te lee.** Desde el piso 10 mira tus últimos 6 pisos: si sueltas tarde, los bloques corren un 12 % más; si te
+  adelantas, un 12 % menos. Lo avisa («Nul te leyó: llegas tarde») y marca el bloque con un borde magenta.
+- **Un piso perfecto lo confunde:** pierde la lectura por 3 pisos.
+- Al terminar, la tarjeta trae la última palabra de Nul y el enlace al capítulo 4.
+
 ## Probarlo en tu máquina
 
 ```

@@ -116,7 +116,8 @@
         this.tower = [{ x: (W - START_W) / 2, w: START_W, color: '#2a2f55' }];    // the base
         this.block = null;
         this.perfectStreak = 0;
-        this.stats = { perfects: 0, bestStreak: 0, golden: 0 };
+        this.stats = { perfects: 0, bestStreak: 0, golden: 0, reads: 0, confused: 0 };
+        this.offsets = []; this.read = null; this.confused = 0;      // Nul reading your timing (saga, chapter 3)
         this.cam = 0; this.camTarget = 0; this.zoom = 1; this.zoomTarget = 1;
         this.goalPassed = false;
         this.fallFor = 0;
@@ -124,7 +125,10 @@
     };
 
     Game.prototype.startRun = function () {
+        if (window.NeonSaga && !this.sagaShown) { var me = this; this.sagaShown = true; window.NeonSaga.cards(function () { me.startRun(); }); return; }
         this.resetRun();
+        this.said = {};
+        if (window.NeonSaga) { window.NeonSaga.say('nul', 'start', 3400); }
         this.pieces = []; this.particles = []; this.texts = [];
         if (D) { D.onRunStart(); }
         this.log('run');
@@ -144,8 +148,8 @@
             n: n, w: w, golden: f.golden,
             x: f.fromLeft ? -w * 0.5 : W - w * 0.5,
             dir: f.fromLeft ? 1 : -1,
-            speed: f.speed * (f.golden ? 1.25 : 1),
-            color: f.golden ? '#ffd23c' : floorColor(this.plan, n)
+            speed: f.speed * (f.golden ? 1.25 : 1) * (this.read === 'late' ? READ_FAST : (this.read === 'early' ? READ_SLOW : 1)),
+            color: f.golden ? '#ffd23c' : floorColor(this.plan, n), read: this.read
         };
         //  Keep the moving block about a third of the way down the screen.
         this.camTarget = Math.max(0, (this.tower.length - 12) * BH);
@@ -176,6 +180,7 @@
         }
         this.tower.push(placed);
         this.floors += 1;
+        this.learn((b.x - top.x) * b.dir, perfect);
         var points = (b.golden ? 20 : 10) + (perfect ? 5 * Math.min(this.perfectStreak, 6) : 0);
         this.addScore(points);
         if (b.golden) { this.stats.golden += 1; }
@@ -195,6 +200,31 @@
         this.impact(perfect ? 2 : 1.2, 0.08);
         try { if (navigator.vibrate) { navigator.vibrate(perfect ? 15 : 8); } } catch (err) { /* not allowed */ }
         this.nextBlock();
+    };
+
+    //  La saga de Lumen, chapter 3: Nul reads you. From floor 10 he looks at your last 6 drops: if you tend to drop late
+    //  the next blocks slide 12 % faster, if early 12 % slower, so your habit hurts more. A perfect drop confuses him:
+    //  no read for the next 3 floors. off > 0 means the block had already passed the floor below (late).
+    var READ_FROM = 10, READ_FAST = 1.12, READ_SLOW = 0.88;
+    Game.prototype.learn = function (off, perfect) {
+        this.offsets.push(off); if (this.offsets.length > 6) { this.offsets.shift(); }
+        var before = this.read;
+        if (perfect && this.read) { this.read = null; this.confused = 3; this.stats.confused += 1; this.sagaSay('confused'); this.texts.push({ x: W / 2, y: 140, text: '?', life: 0.9, max: 0.9, color: '#00f0ff' }); return; }
+        if (this.confused > 0) { this.confused -= 1; return; }
+        if (this.floors + 1 < READ_FROM || this.offsets.length < 6) { return; }
+        var avg = this.offsets.reduce(function (a, v) { return a + v; }, 0) / this.offsets.length;
+        this.read = avg > 3 ? 'late' : (avg < -3 ? 'early' : null);
+        if (this.read && this.read !== before) {
+            this.stats.reads += 1;
+            this.log('read', { read: this.read });
+            this.texts.push({ x: W / 2, y: 140, text: t(this.read === 'late' ? 'saga.late' : 'saga.early'), life: 1.6, max: 1.6, color: '#ff00c8' });
+            this.sagaSay(this.read);
+            this.sound.tone(220, 0.3, 'sine', 0.05, 165);
+        }
+    };
+    Game.prototype.sagaSay = function (key) {
+        if (!window.NeonSaga || this.said[key]) { return; }
+        this.said[key] = true; window.NeonSaga.say(null, key, 3000);
     };
 
     Game.prototype.miss = function () {
@@ -221,6 +251,7 @@
         if (D) {
             D.onGameOver(this);
             share = D.shareMessage(); last = D.lastResult();
+            if (window.NeonSaga) { window.NeonSaga.quiet(); window.NeonSaga.gameOver(); }
             this.best = D.todayProgress().best; this.streak = D.currentStreak();
         }
         if (window.PortalSDK && window.PortalSDK.gameOver) {
@@ -439,6 +470,7 @@
         if (this.block && this.state === 'play') {
             var b = this.block, by = this.screenY(this.tower.length);
             drawBlock(ctx, b.x, by, b.w, b.color, 16, b.golden);
+            if (b.read) { ctx.strokeStyle = '#ff00c8'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.strokeRect(b.x - 3, by - 3, b.w + 6, BH + 6); ctx.setLineDash([]); }
             //  A faint guide under it: where the floor below is.
             var top = this.tower[this.tower.length - 1];
             ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.setLineDash([4, 6]);
